@@ -380,6 +380,6 @@ export const profile: Profile = {
   whatsapp: "https://wa.me/2349046988683",
   linkedin: "https://linkedin.com/company/casrael-innovation-nexus-ltd",
   instagram: "https://instagram.com/casrael_in",
-  facebook: "https://facebook.com/casraelinnovationnexus",
+  facebook: "https://www.facebook.com/share/1QRWZpuAH1/",
   website: "https://casrael.vercel.app",
 };
