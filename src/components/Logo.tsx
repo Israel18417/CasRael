@@ -20,6 +20,7 @@ export default function Logo({ onNavigate, theme }: LogoProps) {
         className="brand-logo"
         src={`/images/casrael-logo-${theme === "dark" ? "dark" : "light"}.png`}
         alt="CasRael Innovation Nexus Ltd"
+        fetchPriority="high"
       />
     </a>
   );
