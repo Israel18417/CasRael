@@ -1694,6 +1694,10 @@ h1, h2, h3, h4, h5, h6 {
   align-items: center;
 }
 
+.profile-social-links {
+  margin-top: 16px;
+}
+
 .social-icon {
   display: inline-flex;
   align-items: center;

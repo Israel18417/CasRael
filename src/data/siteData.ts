@@ -140,6 +140,8 @@ export interface PersonalProfile {
   name: string;
   title: string;
   summary: string;
+  github: string;
+  linkedin: string;
   experience: ProfileExperience[];
   education: ProfileEducation[];
   skills: string[];
@@ -151,6 +153,8 @@ export const personalProfile: PersonalProfile = {
   title: "CEO, CasRael · Product & Web Development Lead",
   summary:
     "I’m Israel Ogunnaike, CEO of CasRael and a Computer Science student at Adekunle Ajasin University. My experience and skills span web development, product management, and digital strategy.",
+  github: "https://github.com/Israel18417",
+  linkedin: "https://linkedin.com/in/israelogunnaike",
   experience: [
     {
       title: "Product & Web Development Lead",
@@ -352,6 +356,9 @@ export interface Profile {
   contactEmail: string;
   phone: string;
   whatsapp: string;
+  linkedin: string;
+  instagram: string;
+  facebook: string;
   website: string;
 }
 
@@ -371,5 +378,8 @@ export const profile: Profile = {
   contactEmail: "mycasrael@gmail.com",
   phone: "+234 904 698 8683",
   whatsapp: "https://wa.me/2349046988683",
+  linkedin: "https://linkedin.com/company/casrael-innovation-nexus-ltd",
+  instagram: "https://instagram.com/casrael_in",
+  facebook: "https://facebook.com/casraelinnovationnexus",
   website: "https://casrael.vercel.app",
 };

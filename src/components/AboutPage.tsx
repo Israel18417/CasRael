@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { personalProfile, type Profile } from "../data/siteData";
+import SocialLinks from "./SocialLinks";
 import { type RoutePath } from "../data/router";
 
 interface AboutPageProps {
@@ -78,6 +79,7 @@ export default function AboutPage({ profile, onNavigate }: AboutPageProps) {
                 View work
               </a>
             </div>
+            <SocialLinks variant="profile" />
           </div>
         </div>
 
