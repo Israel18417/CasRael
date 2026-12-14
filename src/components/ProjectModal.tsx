@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import type { Project } from "../js/data";
+import type { Project } from "../data/siteData";
 
 interface ProjectModalProps {
   project: Project | null;
@@ -111,7 +111,11 @@ const ProjectModal = ({ project, onClose }: ProjectModalProps) => {
 
             <div className="modal-body">
               <div className="modal-image">
-                <img src={project.image} alt={project.title} />
+                {project.image ? (
+                  <img src={project.image} alt={project.title} />
+                ) : (
+                  <div className="modal-project-placeholder">Under development</div>
+                )}
                 <motion.div 
                   className="modal-category" 
                   style={{ backgroundColor: project.color }}
@@ -119,7 +123,7 @@ const ProjectModal = ({ project, onClose }: ProjectModalProps) => {
                   animate={{ x: 0, opacity: 1 }}
                   transition={{ delay: 0.4 }}
                 >
-                  {project.category}
+                  {project.category}{project.status ? ` · ${project.status}` : ""}
                 </motion.div>
               </div>
               

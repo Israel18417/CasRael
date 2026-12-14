@@ -1,57 +1,44 @@
-# CasRael | Israel Ogunnaike Portfolio
+# CasRael Innovation Nexus Ltd
 
-A premium, high-performance portfolio for **CasRael**, the creative brand of **Israel Ogunnaike**, showcasing expertise in Technology, Brand Management, and Media Innovation.
+The corporate website for CasRael Innovation Nexus Ltd, a diversified innovation and business company operating across technology, digital solutions, commerce, and media.
 
-## 🚀 Key Features
+## Key Features
 
-- **3D Slider**: Interactive 3D flip-card carousel for project highlights.
-- **Deep Space Background**: Interactive canvas-based starfield with reactive nebula glows.
-- **Modular Architecture**: Built with React and TypeScript using a clean, component-based structure.
-- **Motion Design**: Fluid animations and staggered reveals powered by Framer Motion.
-- **Premium Glassmorphism**: High-end aesthetic with refined blurs, glows, and HSL color palettes.
-- **Mobile Optimized**: Fully responsive experience tailored for all devices.
-- **Contact Success**: Integrated contact form with premium confetti feedback.
+- **Focused multi-page experience**: Landing page featuring Home and the interactive 3D Projects showcase (`/`), plus dedicated Services (`/services`), About & Founder (`/about`), and Contact (`/contact`) pages.
+- **Day & Dark themes**: Theme-aware interface with a live animated background in both themes.
+- **Interactive 3D project showcase**: Rotating project orbit with detailed project previews.
+- **Official branding**: Light and dark CasRael logo assets.
+- **Responsive & accessible**: Mobile drawer navigation, reduced-motion support, and keyboard navigation.
+- **Contact enquiries**: Backed by Vercel serverless functions and local Express server support.
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 - **Frontend**: React, TypeScript, Vite
-- **Animation**: Framer Motion, Canvas API, Canvas Confetti
-- **Styling**: Vanilla CSS (Premium Design System)
+- **Animation**: Framer Motion
+- **Styling**: Token-driven CSS (`src/css/App.css`)
 - **Deployment**: Vercel
 
-## 📁 Project Structure
+## Project Structure
 
-- `src/components/`: Modular UI blocks (Hero, Expertise, Services, Slider3D, etc.).
-- `src/js/data.ts`: Central source for site content and project data.
-- `src/css/Slider3D.css`: Global design system and premium styles.
-- `api/`: Vercel serverless functions for the contact form.
+- `src/App.tsx`: Application shell, theme toggle, navigation, and route switching.
+- `src/components/`: Page views, 3D project orbit, animated background, and shared UI.
+- `src/data/`: Central site content (`siteData.ts`) and route configuration (`router.ts`).
+- `src/css/App.css`: Theme variables, layout, and responsive styles.
+- `api/` & `server.mjs`: Contact form endpoints for Vercel and local development.
 
-## 🚀 Getting Started
+## Getting Started
 
-1. **Install Dependencies**:
+1. **Install dependencies**:
    ```bash
    npm install
    ```
 
-2. **Run Development Server**:
+2. **Run development server**:
    ```bash
    npm run dev
    ```
 
-3. **Run Backend Server (Optional for local contact form testing)**:
+3. **Run local API + frontend together**:
    ```bash
-   npm run server
+   npm run dev:all
    ```
-
-## 🌐 Deployment
-
-This project is optimized for **Vercel**. To deploy:
-
-1. Push your code to a GitHub repository.
-2. Connect the repository to Vercel.
-3. Configure Environment Variables (if using the contact form backend).
-4. Deploy!
-
----
-
-Built with precision by Israel Ogunnaike.

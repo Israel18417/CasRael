@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useReducedMotion, motion } from "framer-motion";
-import { projects, type Project } from "../js/data";
+import { projects, type Project } from "../data/siteData";
 import ProjectModal from "./ProjectModal";
 
 export default function ProjectOrbit() {
@@ -54,9 +54,9 @@ export default function ProjectOrbit() {
         viewport={{ once: true }}
         transition={{ duration: 0.6 }}
       >
-        <span className="eyebrow">Portfolio projects</span>
-        <h2>Seven projects, one at a time</h2>
-        <p>All seven projects are here. Select one to read about it and visit its live site.</p>
+        <span className="eyebrow">Selected projects</span>
+        <h2>Ideas and solutions in motion</h2>
+        <p>Explore selected digital work and active product development. Live links are provided where available.</p>
       </motion.div>
 
       <div className="project-orbit-layout">
@@ -87,7 +87,11 @@ export default function ProjectOrbit() {
                   aria-pressed={isSelected}
                   aria-label={`${project.title}${isSelected ? ", selected" : ", select project"}`}
                 >
-                  <img src={project.image} alt="" loading="lazy" />
+                  {project.image ? (
+                    <img src={project.image} alt="" loading="lazy" />
+                  ) : (
+                    <span className="orbit-project-placeholder">In development</span>
+                  )}
                   <span className="orbit-card-copy">
                     <span>{project.title}</span>
                     <small>{project.category}</small>
@@ -146,13 +150,22 @@ export default function ProjectOrbit() {
           aria-live={isAutoPlay ? "off" : "polite"}
         >
           <div className="project-detail-image">
-            <img src={selectedProject.image} alt={`${selectedProject.title} website preview`} />
+            {selectedProject.image ? (
+              <img src={selectedProject.image} alt={`${selectedProject.title} website preview`} />
+            ) : (
+              <div className="project-detail-placeholder">
+                <span>CasRael Business Manager</span>
+                <small>Under development</small>
+              </div>
+            )}
           </div>
           <div className="project-detail-copy">
             <span className="project-detail-meta">
               {String(selectedIndex + 1).padStart(2, "0")} / {String(projects.length).padStart(2, "0")}
               <span aria-hidden="true"> · </span>
               {selectedProject.category}
+              <span aria-hidden="true"> · </span>
+              {selectedProject.status ?? "Live"}
             </span>
             <h3>{selectedProject.title}</h3>
             <p>{selectedProject.fullDescription ?? selectedProject.description}</p>
@@ -174,9 +187,13 @@ export default function ProjectOrbit() {
               </div>
             )}
             <div className="project-detail-actions">
-              <a href={selectedProject.liveUrl} target="_blank" rel="noopener noreferrer">
-                Live site <span aria-hidden="true">↗</span>
-              </a>
+              {selectedProject.liveUrl ? (
+                <a href={selectedProject.liveUrl} target="_blank" rel="noopener noreferrer">
+                  Live site <span aria-hidden="true">↗</span>
+                </a>
+              ) : (
+                <span className="project-status">Under development</span>
+              )}
               <button
                 type="button"
                 onClick={() => {
