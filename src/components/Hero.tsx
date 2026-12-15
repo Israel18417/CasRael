@@ -86,7 +86,7 @@ export default function Hero({ profile, onNavigate }: HeroProps) {
     <div className="home-page">
       <motion.section
         className="hero-panel"
-        initial="hidden"
+        initial={false}
         animate="visible"
         variants={containerVariants}
       >

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import "./css/App.css";
 import { profile } from "./data/siteData";
@@ -7,10 +7,11 @@ import Logo from "./components/Logo";
 import DeepSpaceBackground from "./components/DeepSpaceBackground";
 import ScrollProgress from "./components/ScrollProgress";
 import Hero from "./components/Hero";
-import Services from "./components/Services";
-import AboutPage from "./components/AboutPage";
-import ContactForm from "./components/ContactForm";
 import Footer from "./components/Footer";
+
+const Services = lazy(() => import("./components/Services"));
+const AboutPage = lazy(() => import("./components/AboutPage"));
+const ContactForm = lazy(() => import("./components/ContactForm"));
 
 export default function App() {
   const [route, setRoute] = useState<RoutePath>(() => normalizeRoute(window.location.pathname));
@@ -28,6 +29,10 @@ export default function App() {
       return "dark";
     }
   });
+
+  useLayoutEffect(() => {
+    document.getElementById("startup")?.remove();
+  }, []);
 
   const scrollToTarget = useCallback((hash?: string) => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -215,7 +220,17 @@ export default function App() {
           </button>
         </nav>
 
-        <main className="page-main">{renderPage()}</main>
+        <main className="page-main">
+          <Suspense
+            fallback={
+              <div className="page-loading" role="status">
+                Loading page…
+              </div>
+            }
+          >
+            {renderPage()}
+          </Suspense>
+        </main>
 
         <Footer currentRoute={route} onNavigate={navigate} theme={theme} />
 

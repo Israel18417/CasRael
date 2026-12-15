@@ -5,9 +5,7 @@ import ProjectModal from "./ProjectModal";
 
 export default function ProjectOrbit() {
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [isAutoPlay, setIsAutoPlay] = useState(
-    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
+  const [isAutoPlay, setIsAutoPlay] = useState(false);
   const [modalProject, setModalProject] = useState<Project | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const selectedProject = projects[selectedIndex];
@@ -88,7 +86,7 @@ export default function ProjectOrbit() {
                   aria-label={`${project.title}${isSelected ? ", selected" : ", select project"}`}
                 >
                   {project.image ? (
-                    <img src={project.image} alt="" loading="lazy" />
+                    <img src={project.image} alt="" loading="lazy" decoding="async" fetchPriority="low" />
                   ) : (
                     <span className="orbit-project-placeholder">In development</span>
                   )}
@@ -151,7 +149,13 @@ export default function ProjectOrbit() {
         >
           <div className="project-detail-image">
             {selectedProject.image ? (
-              <img src={selectedProject.image} alt={`${selectedProject.title} website preview`} />
+              <img
+                src={selectedProject.image}
+                alt={`${selectedProject.title} website preview`}
+                loading="lazy"
+                decoding="async"
+                fetchPriority="low"
+              />
             ) : (
               <div className="project-detail-placeholder">
                 <span>CasRael Business Manager</span>

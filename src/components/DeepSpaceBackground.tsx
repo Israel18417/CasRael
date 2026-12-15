@@ -27,7 +27,7 @@ export default function DeepSpaceBackground({ theme }: DeepSpaceBackgroundProps)
     let height = (canvas.height = window.innerHeight);
 
     const stars: Star[] = [];
-    const starCount = 150;
+    const starCount = Math.min(110, Math.max(35, Math.round((width * height) / 9000)));
     const speed = prefersReducedMotion ? 0 : 0.85;
 
     for (let i = 0; i < starCount; i++) {
