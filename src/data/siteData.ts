@@ -378,7 +378,7 @@ export const profile: Profile = {
   contactEmail: "mycasrael@gmail.com",
   phone: "+234 904 698 8683",
   whatsapp: "https://wa.me/2349046988683",
-  linkedin: "https://linkedin.com/company/casrael-innovation-nexus-ltd",
+  linkedin: "https://www.linkedin.com/company/casrael",
   instagram: "https://instagram.com/casrael_in",
   facebook: "https://www.facebook.com/share/1QRWZpuAH1/",
   website: "https://casrael.vercel.app",
