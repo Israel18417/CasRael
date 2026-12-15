@@ -5,7 +5,9 @@ import ProjectModal from "./ProjectModal";
 
 export default function ProjectOrbit() {
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [isAutoPlay, setIsAutoPlay] = useState(false);
+  const [isAutoPlay, setIsAutoPlay] = useState(
+    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   const [modalProject, setModalProject] = useState<Project | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const selectedProject = projects[selectedIndex];
