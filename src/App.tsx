@@ -8,6 +8,7 @@ import DeepSpaceBackground from "./components/DeepSpaceBackground";
 import ScrollProgress from "./components/ScrollProgress";
 import Hero from "./components/Hero";
 import Footer from "./components/Footer";
+import Assistant from "./components/Assistant";
 
 const Services = lazy(() => import("./components/Services"));
 const AboutPage = lazy(() => import("./components/AboutPage"));
@@ -233,6 +234,7 @@ export default function App() {
         </main>
 
         <Footer currentRoute={route} onNavigate={navigate} theme={theme} />
+        <Assistant onNavigate={navigate} />
 
         <button
           className={`back-to-top${isScrolled ? " visible" : ""}`}

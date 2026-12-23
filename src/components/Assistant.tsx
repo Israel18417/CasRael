@@ -1,0 +1,233 @@
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+
+interface AssistantProps {
+  onNavigate: (path: "/" | "/services" | "/about" | "/contact", hash?: string) => void;
+}
+
+interface Message {
+  id: number;
+  role: "assistant" | "user";
+  text: string;
+}
+
+const quickActions = [
+  { label: "What does CasRael do?", prompt: "What does CasRael do?" },
+  { label: "View services", prompt: "Tell me about CasRael's services", route: "/services" as const },
+  { label: "Meet CasRael", prompt: "Tell me about CasRael's leadership and story", route: "/about" as const },
+  { label: "Explore projects", prompt: "What projects has CasRael worked on?" },
+  { label: "Start a project", prompt: "How can I start a project with CasRael?", route: "/contact" as const },
+];
+
+const getLocalAnswer = (message: string) => {
+  const text = message.toLowerCase();
+
+  if (text.includes("service") || text.includes("division") || text.includes("what does")) {
+    return "CasRael operates across four divisions:\n\n• Technology & Software Solutions — websites, mobile applications, business software, and IT consultancy.\n• Digital & Innovation Services — digital transformation and technology integration.\n• Commerce & General Trading — product sourcing, importation, and B2B transactions.\n• Media, Content & Event Coverage — event coverage, storytelling, and media production.";
+  }
+  if (text.includes("contact") || text.includes("project") || text.includes("start") || text.includes("partner")) {
+    return "For a project or partnership, start from the contact page and include:\n\n• The service or outcome you need\n• Your target timeline\n• Your location\n• An approximate budget, if available\n\nCasRael can then help identify the right scope and next step.";
+  }
+  if (text.includes("israel") || text.includes("founder") || text.includes("ceo")) {
+    return "CasRael is led by Israel Ogunnaike, CEO and Product & Web Development Lead. He is a Computer Science student at Adekunle Ajasin University and has experience in product management, web development, digital strategy, and team leadership.";
+  }
+  if (text.includes("location") || text.includes("where")) {
+    return "CasRael operates in Lagos and Ondo State, Nigeria.";
+  }
+  if (text.includes("project") || text.includes("portfolio") || text.includes("worked on")) {
+    return "CasRael has featured work including All Rechargeable Plus, PostyBridges, CasRael Automobiles, Bold Life Ladies Initiative, CSC426 Project Portal, My SIWES Project, and CasRael Business Manager, which is currently under development.";
+  }
+  if (text.includes("technology") || text.includes("software") || text.includes("website") || text.includes("app")) {
+    return "CasRael develops websites, mobile experiences, business software, digital platforms, and technology integrations tailored to practical customer and operational needs.";
+  }
+  if (text.includes("product") || text.includes("commerce") || text.includes("source") || text.includes("trade")) {
+    return "CasRael supports importation, general trading, product sourcing, and business-to-business transactions.";
+  }
+  if (text.includes("media") || text.includes("event") || text.includes("content")) {
+    return "CasRael provides event coverage, digital storytelling, content production, and media production for organisations and programmes.";
+  }
+
+  return "I can help with CasRael's services, divisions, leadership, location, projects, and partnership enquiries. Which area would you like to explore?";
+};
+
+export default function Assistant({ onNavigate }: AssistantProps) {
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: 1,
+      role: "assistant",
+      text: "Hello! I’m CasRael’s AI assistant. I can explain our services, business divisions, leadership, featured projects, and how to start a partnership.",
+    },
+  ]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    window.requestAnimationFrame(() => panelRef.current?.querySelector<HTMLInputElement>("input")?.focus());
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [open]);
+
+  useEffect(() => {
+    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, loading]);
+
+  const sendMessage = async (prompt: string) => {
+    const text = prompt.trim();
+    if (!text || loading) return;
+
+    setMessages((current) => [
+      ...current,
+      { id: Date.now(), role: "user", text },
+    ]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          history: messages.slice(-8).map(({ role, text: messageText }) => ({
+            role,
+            content: messageText,
+          })),
+        }),
+      });
+
+      if (!response.ok) throw new Error("Assistant request failed");
+      const data = await response.json();
+      const answer = typeof data.answer === "string" ? data.answer : getLocalAnswer(text);
+      setMessages((current) => [
+        ...current,
+        { id: Date.now() + 1, role: "assistant", text: answer },
+      ]);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { id: Date.now() + 1, role: "assistant", text: getLocalAnswer(text) },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void sendMessage(input);
+  };
+
+  const handleQuickAction = (action: (typeof quickActions)[number]) => {
+    if (action.route) onNavigate(action.route);
+    void sendMessage(action.prompt);
+  };
+
+  return (
+    <div className={`casrael-assistant${open ? " open" : ""}`}>
+      {open && (
+        <div
+          className="assistant-panel"
+          ref={panelRef}
+          role="dialog"
+          aria-modal="false"
+          aria-label="CasRael AI assistant"
+        >
+          <div className="assistant-header">
+            <div className="assistant-agent">
+              <span className="assistant-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M4 12H1M23 12h-3" />
+                  <rect x="5" y="7" width="14" height="12" rx="5" />
+                  <circle cx="9.5" cy="12.5" r="1" fill="currentColor" stroke="none" />
+                  <circle cx="14.5" cy="12.5" r="1" fill="currentColor" stroke="none" />
+                  <path d="M9 16c1.7 1 4.3 1 6 0" />
+                </svg>
+              </span>
+              <div>
+                <strong>CasRael Assistant</strong>
+                <span><i /> Online</span>
+              </div>
+            </div>
+            <button type="button" className="assistant-close" onClick={() => setOpen(false)} aria-label="Close assistant">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="assistant-messages" ref={messagesRef} aria-live="polite">
+            {messages.map((message) => (
+              <div key={message.id} className={`assistant-message ${message.role}`}>
+                {message.text}
+              </div>
+            ))}
+            {loading && (
+              <div className="assistant-message assistant typing" aria-label="Assistant is typing">
+                <span /><span /><span />
+              </div>
+            )}
+          </div>
+
+          {messages.length === 1 && (
+            <div className="assistant-actions" aria-label="Suggested questions">
+              {quickActions.map((action) => (
+                <button type="button" key={action.label} onClick={() => handleQuickAction(action)}>
+                  {action.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form className="assistant-form" onSubmit={handleSubmit}>
+            <label className="sr-only" htmlFor="assistant-input">Ask the CasRael assistant</label>
+            <input
+              id="assistant-input"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Ask about CasRael..."
+              maxLength={500}
+              disabled={loading}
+            />
+            <button type="submit" disabled={!input.trim() || loading} aria-label="Send message">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M22 2L11 13" />
+                <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+              </svg>
+            </button>
+          </form>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className="assistant-launcher"
+        onClick={() => setOpen((current) => !current)}
+        aria-label={open ? "Close CasRael assistant" : "Open CasRael assistant"}
+        aria-expanded={open}
+      >
+        {open ? (
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        ) : (
+          <>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <rect x="3" y="5" width="18" height="14" rx="6" />
+              <path d="M12 2v3M7.5 12h.01M16.5 12h.01M8.5 16c2 1 5 1 7 0" />
+            </svg>
+            <span>Ask CasRael</span>
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
