@@ -38,6 +38,12 @@ const getLocalAnswer = (message: string) => {
   if (/\b(contact|email|phone|call|whatsapp)\b/.test(text)) {
     return "You can reach CasRael at mycasrael@gmail.com or +234 904 698 8683. For a project enquiry, include what you need and your preferred timeline; you can also use the contact page.";
   }
+  if (/\b(tell me more|more about|about|who is|what is|overview)\b/.test(text) && /\b(casrael|company|business|you)\b/.test(text)) {
+    return "CasRael Innovation Nexus Ltd is a diversified business established in 2019, operating in Lagos and Ondo State, Nigeria. The company brings together four areas: Technology & Software Solutions, Digital & Innovation Services, Commerce & General Trading, and Media, Content & Event Coverage. Its focus is on practical solutions, business growth, and dependable partnerships. What would you like to explore—our services, projects, or how to work with us?";
+  }
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*$/.test(text)) {
+    return "Hello! I can tell you about CasRael, our services and projects, or help you get started with an enquiry. What are you interested in?";
+  }
 
   if (text.includes("service") || text.includes("division") || text.includes("what does")) {
     return "CasRael operates across four divisions:\n\n• Technology & Software Solutions — websites, mobile applications, business software, and IT consultancy.\n• Digital & Innovation Services — digital transformation and technology integration.\n• Commerce & General Trading — product sourcing, importation, and B2B transactions.\n• Media, Content & Event Coverage — event coverage, storytelling, and media production.";
