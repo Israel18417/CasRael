@@ -11,13 +11,43 @@ interface Message {
   text: string;
 }
 
+type IntakeStep = "project" | "scope" | "timeline" | "budget" | "name" | "email" | "phone" | "confirm";
+
+interface ProjectIntake {
+  step: IntakeStep;
+  project: string;
+  scope: string;
+  timeline: string;
+  budget: string;
+  name: string;
+  email: string;
+  phone: string;
+}
+
 const quickActions = [
   { label: "What does CasRael do?", prompt: "What does CasRael do?" },
   { label: "View services", prompt: "Tell me about CasRael's services", route: "/services" as const },
   { label: "Meet CasRael", prompt: "Tell me about CasRael's leadership and story", route: "/about" as const },
   { label: "Explore projects", prompt: "What projects has CasRael worked on?" },
-  { label: "Start a project", prompt: "How can I start a project with CasRael?", route: "/contact" as const },
+  { label: "Start a project", prompt: "How can I start a project with CasRael?" },
 ];
+
+const createProjectIntake = (): ProjectIntake => ({
+  step: "project",
+  project: "",
+  scope: "",
+  timeline: "",
+  budget: "",
+  name: "",
+  email: "",
+  phone: "",
+});
+
+const isProjectIntakeRequest = (text: string) =>
+  /\b(start (a )?project|project enquiry|project inquiry|hire (casrael|you)|work with (casrael|you)|get (a )?(quote|proposal)|request (a )?(quote|proposal)|begin (a )?project|need (a )?(website|app|application|software)|looking for (a )?(website|app|application|software))\b/i.test(text);
+
+const isOptionalAnswer = (text: string) =>
+  /^(skip|not sure|not decided|flexible|prefer not to say|none|n\/?a)$/i.test(text.trim());
 
 const getLocalAnswer = (message: string) => {
   const text = message.toLowerCase();
@@ -84,6 +114,9 @@ export default function Assistant({ onNavigate }: AssistantProps) {
       text: "Hello! I’m CasRael’s AI assistant. I can explain our services, business divisions, leadership, featured projects, and how to start a partnership.",
     },
   ]);
+  const [intake, setIntake] = useState<ProjectIntake | null>(null);
+  const privateConversationRef = useRef(false);
+  const nextMessageIdRef = useRef(2);
   const panelRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
 
@@ -103,15 +136,160 @@ export default function Assistant({ onNavigate }: AssistantProps) {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
 
+  const addAssistantMessage = (text: string) => {
+    setMessages((current) => [
+      ...current,
+      { id: nextMessageIdRef.current++, role: "assistant", text },
+    ]);
+  };
+
+  const submitProjectEnquiry = async (details: ProjectIntake) => {
+    const message = [
+      "Project enquiry collected by the CasRael assistant",
+      `Project goal: ${details.project}`,
+      `Requested scope: ${details.scope}`,
+      `Preferred timeline: ${details.timeline}`,
+      `Budget range: ${details.budget}`,
+      "The visitor reviewed this brief and consented to share it with CasRael for follow-up.",
+    ].join("\n");
+
+    setLoading(true);
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: details.name,
+          email: details.email,
+          phone: details.phone,
+          message,
+        }),
+      });
+
+      if (!response.ok) {
+        setIntake(null);
+        addAssistantMessage(
+          "I couldn't confirm delivery, so I can't say that CasRael received your enquiry. Please send the brief through the Contact page or email mycasrael@gmail.com."
+        );
+        return;
+      }
+
+      setIntake(null);
+      addAssistantMessage(
+        "Thanks—your project enquiry has been submitted to CasRael for follow-up. This is not a confirmed quote, schedule, or agreement; the team will discuss those details with you."
+      );
+    } catch {
+      setIntake(null);
+      addAssistantMessage(
+        `I couldn't confirm delivery of your enquiry. Please use the Contact page or email mycasrael@gmail.com with the project brief so CasRael can follow up.`
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleIntakeReply = async (text: string, current: ProjectIntake) => {
+    if (/^(cancel|stop|cancel project|exit|quit)$/i.test(text.trim())) {
+      setIntake(null);
+      addAssistantMessage("No problem. I won't send your details to CasRael.");
+      return;
+    }
+
+    switch (current.step) {
+      case "project":
+        setIntake({ ...current, project: text.slice(0, 300), step: "scope" });
+        addAssistantMessage("What pages, features, or requirements should the team know about? If you're unsure, just say so.");
+        return;
+      case "scope":
+        setIntake({
+          ...current,
+          scope: isOptionalAnswer(text) ? "Not specified yet" : text.slice(0, 350),
+          step: "timeline",
+        });
+        addAssistantMessage("When would you like to start or launch? A target date is helpful, but you can say “flexible” or “not sure.”");
+        return;
+      case "timeline":
+        setIntake({
+          ...current,
+          timeline: isOptionalAnswer(text) ? "Not specified yet" : text.slice(0, 120),
+          step: "budget",
+        });
+        addAssistantMessage("Do you have a budget range in mind? You can share an estimate or say “skip.”");
+        return;
+      case "budget":
+        setIntake({
+          ...current,
+          budget: isOptionalAnswer(text) ? "Not specified" : text.slice(0, 120),
+          step: "name",
+        });
+        addAssistantMessage("What name should I include on the enquiry?");
+        return;
+      case "name":
+        setIntake({ ...current, name: text.slice(0, 80), step: "email" });
+        addAssistantMessage("What email address should CasRael use to follow up?");
+        return;
+      case "email": {
+        const email = text.match(/[^\s@]+@[^\s@]+\.[^\s@]+/)?.[0];
+        if (!email || email.length > 254) {
+          addAssistantMessage("That doesn't look like a valid email address. Please enter the email you'd like CasRael to use.");
+          return;
+        }
+        setIntake({ ...current, email, step: "phone" });
+        addAssistantMessage("Would you like to add a phone or WhatsApp number? Enter it, or say “skip.”");
+        return;
+      }
+      case "phone": {
+        const phone = isOptionalAnswer(text) ? "" : text.trim();
+        if (phone && (phone.length > 20 || !/^[0-9()+\-\s]+$/.test(phone))) {
+          addAssistantMessage("Please enter a phone number using digits and optional +, parentheses, spaces, or hyphens—or say “skip.”");
+          return;
+        }
+
+        const details = { ...current, phone, step: "confirm" as const };
+        setIntake(details);
+        addAssistantMessage(
+          `Please review your enquiry:\n\nProject: ${details.project}\nRequirements: ${details.scope}\nTimeline: ${details.timeline}\nBudget: ${details.budget}\nName: ${details.name}\nEmail: ${details.email}${details.phone ? `\nPhone: ${details.phone}` : ""}\n\nMay I send these details to CasRael for follow-up? This is not a quote or commitment. Reply “yes” to submit or “no” to cancel.`
+        );
+        return;
+      }
+      case "confirm":
+        if (/^(yes|yes send|send it|submit|confirm)$/i.test(text.trim())) {
+          await submitProjectEnquiry(current);
+          return;
+        }
+        if (/^(no|no thanks|don't send|do not send)$/i.test(text.trim())) {
+          setIntake(null);
+          addAssistantMessage("Understood. I won't send anything to CasRael.");
+          return;
+        }
+        addAssistantMessage("Please reply “yes” to submit this enquiry to CasRael, or “no” to cancel it. You can say “cancel” at any point.");
+    }
+  };
+
   const sendMessage = async (prompt: string) => {
     const text = prompt.trim();
     if (!text || loading) return;
 
     setMessages((current) => [
       ...current,
-      { id: Date.now(), role: "user", text },
+      { id: nextMessageIdRef.current++, role: "user", text },
     ]);
     setInput("");
+
+    if (intake) {
+      await handleIntakeReply(text, intake);
+      return;
+    }
+
+    if (isProjectIntakeRequest(text)) {
+      privateConversationRef.current = true;
+      setIntake(createProjectIntake());
+      addAssistantMessage(
+        "Absolutely. I can gather the project details and send a brief to CasRael for follow-up. I won't promise pricing, dates, or terms. What are you looking to build or achieve? (Type “cancel” anytime.)"
+      );
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -120,10 +298,12 @@ export default function Assistant({ onNavigate }: AssistantProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: text,
-          history: messages.slice(-8).map(({ role, text: messageText }) => ({
-            role,
-            content: messageText,
-          })),
+          history: privateConversationRef.current
+            ? []
+            : messages.slice(-8).map(({ role, text: messageText }) => ({
+                role,
+                content: messageText,
+              })),
         }),
       });
 
@@ -132,12 +312,12 @@ export default function Assistant({ onNavigate }: AssistantProps) {
       const answer = typeof data.answer === "string" ? data.answer : getLocalAnswer(text);
       setMessages((current) => [
         ...current,
-        { id: Date.now() + 1, role: "assistant", text: answer },
+        { id: nextMessageIdRef.current++, role: "assistant", text: answer },
       ]);
     } catch {
       setMessages((current) => [
         ...current,
-        { id: Date.now() + 1, role: "assistant", text: getLocalAnswer(text) },
+        { id: nextMessageIdRef.current++, role: "assistant", text: getLocalAnswer(text) },
       ]);
     } finally {
       setLoading(false);
