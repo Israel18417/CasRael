@@ -21,6 +21,23 @@ const quickActions = [
 
 const getLocalAnswer = (message: string) => {
   const text = message.toLowerCase();
+  const webDevelopment = /\b(web\s*dev(?:elopment|eloper)?|website(?:s)?|web design|online store|e-?commerce|front[- ]?end)\b/.test(text);
+
+  if (webDevelopment && /\b(price|pricing|cost|quote|budget)\b/.test(text)) {
+    return "Website project pricing depends on scope, features, and timeline, so I don't want to guess at a price. CasRael offers website and e-commerce development. What kind of site do you need, what features should it have, and when would you like it ready?";
+  }
+  if (webDevelopment) {
+    return "Yes—CasRael offers website and web-platform development, including business websites and online stores. Featured work includes the CasRael website and All Rechargeable Plus. Are you looking for a new website, a redesign, or an online store? Tell me a little about your goal and timeline, and I can point you to the right next step.";
+  }
+  if (/\b(mobile app|mobile application|app development|ios app|android app)\b/.test(text)) {
+    return "CasRael offers mobile application development. The right approach depends on who will use the app and what they need to do with it. Is your idea for customers, staff, or both? Share the main problem and target platforms, and I can help you prepare a project enquiry.";
+  }
+  if (/\b(price|pricing|cost|quote|budget)\b/.test(text)) {
+    return "Project pricing depends on the work involved, so I don't want to guess at a figure. Tell me which service you need, the key requirements, and your target timeline. If you have a budget range, include it in a message through the contact page so CasRael can discuss a suitable scope.";
+  }
+  if (/\b(contact|email|phone|call|whatsapp)\b/.test(text)) {
+    return "You can reach CasRael at mycasrael@gmail.com or +234 904 698 8683. For a project enquiry, include what you need and your preferred timeline; you can also use the contact page.";
+  }
 
   if (text.includes("service") || text.includes("division") || text.includes("what does")) {
     return "CasRael operates across four divisions:\n\n• Technology & Software Solutions — websites, mobile applications, business software, and IT consultancy.\n• Digital & Innovation Services — digital transformation and technology integration.\n• Commerce & General Trading — product sourcing, importation, and B2B transactions.\n• Media, Content & Event Coverage — event coverage, storytelling, and media production.";
