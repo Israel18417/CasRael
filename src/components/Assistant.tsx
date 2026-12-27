@@ -49,6 +49,100 @@ const isProjectIntakeRequest = (text: string) =>
 const isOptionalAnswer = (text: string) =>
   /^(skip|not sure|not decided|flexible|prefer not to say|none|n\/?a)$/i.test(text.trim());
 
+const answerCasRaelQuestion = (message: string, history: Message[]) => {
+  const text = message.toLowerCase().trim();
+  const lastAssistant = [...history].reverse().find((item) => item.role === "assistant")?.text.toLowerCase() ?? "";
+  const mentionsWeb = /\b(web\s*dev|website|web design|online store|e-?commerce|front[- ]?end)\b/.test(text);
+  const isContextualReply =
+    /^(yes|yeah|yep|sure|okay|ok|no|not sure|i don't know|idk|both|customers|staff|skip|flexible)[!. ]*$/i.test(
+      text
+    );
+  const isCasRaelTopic =
+    /\b(casrael|company|business|service|division|project|website|web|online store|e-?commerce|app|application|software|system|digital|technology|integration|product|source|import|trading|commerce|supplier|distributor|b2b|media|event|content|leadership|israel|founder|ceo|contact|email|phone|whatsapp|location|price|pricing|cost|quote|budget|discount|deal|partner|partnership|collaborat|invest|timeline|launch|book|booking|sell|customer|staff|process|workflow|feature|requirement|scope|portfolio|hire|build|develop)\b/.test(
+      text
+    );
+
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*$/.test(text)) {
+    return "Hello! I can explain CasRael's services and projects, help you explore a digital idea, or prepare a project enquiry. What are you considering?";
+  }
+  if (
+    /\b(tell me more|more about casrael|about casrael|who is casrael|what is casrael|what does casrael do|what do you do|overview)\b/.test(
+      text
+    ) ||
+    (/\b(more about|tell me about)\b/.test(text) && /\b(casrael|company|business|you)\b/.test(text))
+  ) {
+    return "CasRael Innovation Nexus Ltd is a diversified business established in 2019, working from Lagos and Ondo State, Nigeria. The company brings together technology and software, digital innovation, commerce and trading, and media and event coverage. Its focus is practical solutions and dependable partnerships. I can walk you through a division or help you shape a project idea—what are you exploring?";
+  }
+  if (!isCasRaelTopic && !isContextualReply) {
+    return "I’m the CasRael Company & Project Guide, so I can only help with CasRael’s services, projects, and potential work with the company. What are you looking to achieve?";
+  }
+  if (
+    lastAssistant.includes("main outcome") &&
+    /\b(sell|selling|products|product catalogue|online store|e-?commerce|shop)\b/.test(text)
+  ) {
+    return "That points to an online store. Common launch decisions include the product catalogue, checkout and payment options, delivery or fulfilment, and stock management. Which of those are essential for your first release? CasRael can confirm the project scope with you.";
+  }
+  if (mentionsWeb && /\b(price|pricing|cost|quote|budget)\b/.test(text)) {
+    return "CasRael offers website and web-platform development, but project prices depend on scope and haven't been provided here. To help CasRael scope it, what should the site let your customers do—learn about your business, request a service, book, or buy online?";
+  }
+  if (mentionsWeb) {
+    return "CasRael offers website and web-platform development, including business websites and online stores. Its featured work includes the CasRael website and All Rechargeable Plus. A good starting point is the main outcome you want: showcase your business, attract enquiries, take bookings, or sell products. Which fits your idea?";
+  }
+  if (/\b(mobile app|mobile application|app development|ios app|android app)\b/.test(text)) {
+    return "Mobile applications are listed among CasRael's technology services. The first scoping decision is who the app serves and what task it should make easier. Is it for customers, staff, or both—and what should they be able to do?";
+  }
+  if (/\b(software|business system|business software|automation|dashboard|portal)\b/.test(text)) {
+    return "CasRael's Technology & Software Solutions division develops software and business systems around operational needs. To make the idea concrete, which process is difficult today, who uses it, and what would a successful system help them do?";
+  }
+  if (/\b(digital transformation|integration|integrate|systems|digital strategy|consultancy)\b/.test(text)) {
+    return "CasRael's Digital & Innovation Services include digital transformation, technology integration, and technical consultancy. A useful first step is to identify the process or systems involved and the outcome you want. Which tools or workflow are you looking to improve?";
+  }
+  if (/\b(product sourcing|sourcing|import|trading|commerce|supplier|distributor|b2b|trade)\b/.test(text)) {
+    return "CasRael handles commerce and general trading enquiries, including product sourcing, importation, and B2B discussions. Product, quantity, destination, and supplier requirements help the team understand the opportunity. What product or trade arrangement do you have in mind?";
+  }
+  if (/\b(media|event coverage|event|photography|video|content production|storytelling)\b/.test(text)) {
+    return "CasRael's Media, Content & Event Coverage division covers events and programmes and supports digital storytelling and media production. What kind of event or content do you need, where will it take place, and when?";
+  }
+  if (/\b(projects|portfolio|worked on|case studies|examples)\b/.test(text)) {
+    return "Featured work includes All Rechargeable Plus (e-commerce), the CasRael corporate website, PostyBridges (automotive technology), CasRael Automobiles, Bold Life Ladies Initiative, CSC426 Project Portal, and My SIWES Project. CasRael Business Manager is still under development. Which kind of project would you like to hear more about?";
+  }
+  if (/\b(israel|founder|leadership|ceo)\b/.test(text)) {
+    return "CasRael is led by Israel Ogunnaike, CEO and Product & Web Development Lead. His listed experience includes product management, web development, digital strategy, and team leadership. Would you like to know about the company’s services or discuss a project?";
+  }
+  if (/\b(location|where are you|where is casrael)\b/.test(text)) {
+    return "CasRael operates in Lagos and Ondo State, Nigeria. If your project is elsewhere, tell me the location and I can include it in the enquiry for the team to review.";
+  }
+  if (/\b(contact|email|phone|call|whatsapp)\b/.test(text)) {
+    return "You can reach CasRael at mycasrael@gmail.com or +234 904 698 8683. For a project, I can also gather the brief here and—after showing it to you and getting your permission—send it to CasRael for follow-up.";
+  }
+  if (/\b(price|pricing|cost|quote|budget|discount|deal|negotiate)\b/.test(text)) {
+    return "I don't have approved prices or deal terms to quote, and I don't want to make up a figure. The team needs to understand the requirements before discussing cost. What service are you considering, and what outcome do you need?";
+  }
+  if (/\b(partner|partnership|work with|collaborat|invest)\b/.test(text)) {
+    return "CasRael welcomes relevant partnership and business enquiries, but I can't agree to terms on the company's behalf. I can help prepare a brief for the team: what opportunity are you proposing, and what would each side contribute?";
+  }
+  if (/\b(yes|yeah|sure|okay|ok|that one|both|customers|staff)\b/.test(text) && lastAssistant.includes("?")) {
+    if (lastAssistant.includes("site") || lastAssistant.includes("sell") || lastAssistant.includes("book")) {
+      return "Thanks, that helps narrow the website direction. The next useful details are the audience, must-have pages or features, and any target launch date. If you'd like, say “start a project” and I’ll collect a brief for CasRael.";
+    }
+    if (lastAssistant.includes("who the app serves") || lastAssistant.includes("what should they be able")) {
+      return "Got it. A useful next step is to list the top tasks those users should complete and what devices they use. Say “start a project” if you'd like me to collect the details for CasRael.";
+    }
+  }
+
+  if (lastAssistant.includes("website") || lastAssistant.includes("site should")) {
+    return "For the website idea, think about the primary visitor action, essential pages or features, and any systems it must connect to. CasRael can review those requirements; what is the most important action visitors should take?";
+  }
+  if (lastAssistant.includes("process is difficult") || lastAssistant.includes("workflow")) {
+    return "That sounds like a useful starting point for scoping a business system. Describe the current steps, who performs them, and where delays or errors happen. CasRael can review the requirements; I can't promise a specific solution before the team assesses them.";
+  }
+  if (lastAssistant.includes("event or content")) {
+    return "For event or content coverage, the most useful details are the format, location, date, and what you need delivered. Which of those have you decided so far?";
+  }
+
+  return "I can help with CasRael's four divisions—Technology & Software, Digital & Innovation, Commerce & Trading, and Media & Events—plus its projects, leadership, and project enquiries. Tell me what you’re trying to achieve, and I’ll help you work out a useful next step.";
+};
+
 export default function Assistant({ onNavigate }: AssistantProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -57,11 +151,10 @@ export default function Assistant({ onNavigate }: AssistantProps) {
     {
       id: 1,
       role: "assistant",
-      text: "Hello! I’m CasRael’s assistant for company questions and project enquiries. Ask me about our services, projects, or how we can help with your idea.",
+      text: "Hello! I’m the CasRael Company & Project Guide. I can answer common company questions and help you prepare a project enquiry.",
     },
   ]);
   const [intake, setIntake] = useState<ProjectIntake | null>(null);
-  const privateConversationRef = useRef(false);
   const nextMessageIdRef = useRef(2);
   const panelRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
@@ -228,7 +321,6 @@ export default function Assistant({ onNavigate }: AssistantProps) {
     }
 
     if (isProjectIntakeRequest(text)) {
-      privateConversationRef.current = true;
       setIntake(createProjectIntake());
       addAssistantMessage(
         "Absolutely. I can gather the project details and send a brief to CasRael for follow-up. I won't promise pricing, dates, or terms. What are you looking to build or achieve? (Type “cancel” anytime.)"
@@ -236,56 +328,7 @@ export default function Assistant({ onNavigate }: AssistantProps) {
       return;
     }
 
-    setLoading(true);
-
-    try {
-      const response = await fetch("/api/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          history: privateConversationRef.current
-            ? []
-            : messages.slice(-8).map(({ role, text: messageText }) => ({
-                role,
-                content: messageText,
-              })),
-        }),
-      });
-
-      let data: { answer?: unknown; error?: unknown } = {};
-      try {
-        data = await response.json();
-      } catch {
-        data = {};
-      }
-
-      if (!response.ok) {
-        addAssistantMessage(
-          typeof data.error === "string"
-            ? data.error
-            : "CasRael's AI assistant couldn't complete that reply. Please try again shortly."
-        );
-        return;
-      }
-
-      if (typeof data.answer !== "string" || !data.answer.trim()) {
-        addAssistantMessage("CasRael's AI assistant couldn't form a response. Please try again.");
-        return;
-      }
-
-      const answer = data.answer;
-      setMessages((current) => [
-        ...current,
-        { id: nextMessageIdRef.current++, role: "assistant", text: answer },
-      ]);
-    } catch {
-      addAssistantMessage(
-        "I can't reach CasRael's AI assistant right now. You can still start a project enquiry here or contact CasRael at mycasrael@gmail.com."
-      );
-    } finally {
-      setLoading(false);
-    }
+    addAssistantMessage(answerCasRaelQuestion(text, messages));
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -306,7 +349,7 @@ export default function Assistant({ onNavigate }: AssistantProps) {
           ref={panelRef}
           role="dialog"
           aria-modal="false"
-          aria-label="CasRael AI assistant"
+          aria-label="CasRael company and project guide"
         >
           <div className="assistant-header">
             <div className="assistant-agent">
@@ -320,7 +363,7 @@ export default function Assistant({ onNavigate }: AssistantProps) {
                 </svg>
               </span>
               <div>
-                <strong>CasRael Assistant</strong>
+                <strong>CasRael Project Guide</strong>
                 <span>Company &amp; project support</span>
               </div>
             </div>

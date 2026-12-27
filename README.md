@@ -7,7 +7,7 @@ The corporate website for CasRael Innovation Nexus Ltd, a diversified innovation
 - **Focused multi-page experience**: Landing page featuring Home and the interactive 3D Projects showcase (`/`), plus dedicated Services (`/services`), About & Founder (`/about`), and Contact (`/contact`) pages.
 - **Day & Dark themes**: Theme-aware interface with a live animated background in both themes.
 - **Interactive 3D project showcase**: Rotating project orbit with detailed project previews.
-- **Company-only AI assistant**: Answers CasRael-related questions using the configured AI provider and guides visitors through consent-based project enquiries.
+- **CasRael Company & Project Guide**: Provides curated company and service information and guides visitors through consent-based project enquiries without sending chat messages to an AI provider.
 - **Official branding**: Light and dark CasRael logo assets.
 - **Responsive & accessible**: Mobile drawer navigation, reduced-motion support, and keyboard navigation.
 - **Contact enquiries**: Backed by Vercel serverless functions and local Express server support.
@@ -44,4 +44,4 @@ The corporate website for CasRael Innovation Nexus Ltd, a diversified innovation
    npm run dev:all
    ```
 
-4. **Enable AI responses**: Set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` in your local `.env` file and in the Vercel project environment variables. The assistant does not expose the key in the browser. Without a configured key, general AI answers are unavailable; visitors can still use the guided project enquiry flow.
+4. **Assistant**: The company guide runs in the browser and does not require an AI API key or paid model service. Project enquiries are sent only after the visitor reviews the summary and confirms.
