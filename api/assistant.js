@@ -165,7 +165,30 @@ export default async function handler(req, res) {
       }
     );
 
-    const result = await response.json();
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      if (!response.ok) {
+        console.error("Gemini assistant request returned unreadable error data", {
+          httpStatus: response.status,
+        });
+        return errorResponse(
+          res,
+          502,
+          "PROVIDER_HTTP_ERROR",
+          `Gemini returned HTTP ${response.status} without a readable error. Please try again shortly.`
+        );
+      }
+
+      console.error("Gemini assistant returned an unreadable success response.");
+      return errorResponse(
+        res,
+        502,
+        "PROVIDER_INVALID_RESPONSE",
+        "Gemini returned an unreadable response. Please try again shortly."
+      );
+    }
 
     if (!response.ok) {
       const providerStatus =
@@ -209,8 +232,8 @@ export default async function handler(req, res) {
       return errorResponse(
         res,
         502,
-        "PROVIDER_ERROR",
-        "Gemini couldn't complete that reply. Please try again shortly."
+        "PROVIDER_UPSTREAM_ERROR",
+        `Gemini returned HTTP ${response.status}. This may be temporary; please try again shortly.`
       );
     }
 
@@ -241,12 +264,15 @@ export default async function handler(req, res) {
       );
     }
 
-    console.error("Gemini assistant request failed due to a network or response error.");
+    console.error(
+      "Gemini assistant request failed before a response arrived:",
+      error instanceof Error ? error.name : "unknown error"
+    );
     return errorResponse(
       res,
       502,
-      "PROVIDER_ERROR",
-      "Gemini couldn't complete that reply. Please try again shortly."
+      "PROVIDER_CONNECTION",
+      "The connection to Gemini failed before a reply arrived. Please try again shortly."
     );
   } finally {
     clearTimeout(timeout);
