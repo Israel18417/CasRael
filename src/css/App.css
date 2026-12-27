@@ -1831,7 +1831,7 @@ h1, h2, h3, h4, h5, h6 {
   width: min(410px, calc(100vw - 32px));
   height: min(620px, calc(100vh - 120px));
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   overflow: hidden;
   border: 1px solid var(--clr-border);
   border-radius: 22px;
@@ -1993,6 +1993,70 @@ h1, h2, h3, h4, h5, h6 {
 .assistant-actions button:hover {
   border-color: var(--clr-primary);
   color: var(--clr-primary);
+}
+
+.assistant-consent {
+  display: grid;
+  gap: 9px;
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--clr-border);
+  border-radius: 14px;
+  background: var(--clr-surface-soft);
+  color: var(--clr-text-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.assistant-consent strong {
+  color: var(--clr-text-main);
+  font-size: 0.88rem;
+}
+
+.assistant-consent p {
+  margin: 0;
+}
+
+.assistant-consent button,
+.assistant-mode-control button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--clr-border);
+  border-radius: 9px;
+  background: var(--clr-btn-secondary-bg);
+  color: var(--clr-text-main);
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.assistant-consent .assistant-consent-primary {
+  border-color: transparent;
+  background: var(--clr-btn-primary-bg);
+  color: var(--clr-btn-primary-text);
+  font-weight: 700;
+}
+
+.assistant-consent button:hover,
+.assistant-mode-control button:hover {
+  border-color: var(--clr-primary);
+}
+
+.assistant-mode-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 18px 10px;
+  color: var(--clr-text-subtle);
+  font-size: 0.72rem;
+}
+
+.assistant-mode-control button {
+  min-height: 30px;
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  font-size: 0.7rem;
 }
 
 .assistant-form {

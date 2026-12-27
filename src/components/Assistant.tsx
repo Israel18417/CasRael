@@ -11,6 +11,13 @@ interface Message {
   text: string;
 }
 
+interface ModelMessage {
+  role: "user" | "model";
+  text: string;
+}
+
+type AssistantMode = "pending" | "gemini" | "local";
+
 type IntakeStep = "project" | "scope" | "timeline" | "budget" | "name" | "email" | "phone" | "confirm";
 
 interface ProjectIntake {
@@ -49,6 +56,13 @@ const isProjectIntakeRequest = (text: string) =>
 const isOptionalAnswer = (text: string) =>
   /^(skip|not sure|not decided|flexible|prefer not to say|none|n\/?a)$/i.test(text.trim());
 
+const containsPersonalInfo = (text: string) =>
+  /[^\s@]+@[^\s@]+\.[^\s@]+/.test(text) ||
+  /\+?\d[\d\s().-]{7,}\d/.test(text) ||
+  /\b(my name is|my email|my phone|my address|my password|account number|credit card|date of birth|passport number|social security)\b/i.test(
+    text
+  );
+
 const answerCasRaelQuestion = (message: string, history: Message[]) => {
   const text = message.toLowerCase().trim();
   const lastAssistant = [...history].reverse().find((item) => item.role === "assistant")?.text.toLowerCase() ?? "";
@@ -63,7 +77,17 @@ const answerCasRaelQuestion = (message: string, history: Message[]) => {
     );
 
   if (/^(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*$/.test(text)) {
-    return "Hello! I can explain CasRael's services and projects, help you explore a digital idea, or prepare a project enquiry. What are you considering?";
+    return "Hi! I can help you explore CasRael's services and projects, think through a website, app, or business idea, or prepare a project enquiry. If you're not sure where to start, tell me what you're hoping to do and we'll work it out together.";
+  }
+  if (/^(how are you|how are you doing|how's it going|what's up)[?! .]*$/.test(text)) {
+    return "I'm doing well, thanks for asking! I'm here to help with CasRael's services and projects. What would you like to explore?";
+  }
+  if (
+    /\b(how can you help|what can you help with|what do you help with|what are my options|what options do i have|what can i do)\b/.test(
+      text
+    )
+  ) {
+    return "You have a few easy starting points:\n• Learn about CasRael's services\n• Explore its projects\n• Talk through a website, app, or business challenge\n• Prepare a project enquiry\n\nIf you're unsure, tell me what you're hoping to achieve and I'll suggest a useful next step.";
   }
   if (
     /\b(tell me more|more about casrael|about casrael|who is casrael|what is casrael|what does casrael do|what do you do|overview)\b/.test(
@@ -147,6 +171,7 @@ export default function Assistant({ onNavigate }: AssistantProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [assistantMode, setAssistantMode] = useState<AssistantMode>("pending");
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 1,
@@ -154,6 +179,7 @@ export default function Assistant({ onNavigate }: AssistantProps) {
       text: "Hello! I’m the CasRael Company & Project Guide. I can answer common company questions and help you prepare a project enquiry.",
     },
   ]);
+  const [modelHistory, setModelHistory] = useState<ModelMessage[]>([]);
   const [intake, setIntake] = useState<ProjectIntake | null>(null);
   const nextMessageIdRef = useRef(2);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -305,6 +331,65 @@ export default function Assistant({ onNavigate }: AssistantProps) {
     }
   };
 
+  const handleGeminiMessage = async (text: string) => {
+    if (containsPersonalInfo(text)) {
+      addAssistantMessage(
+        "Please remove personal or sensitive details before chatting with Gemini. You can share contact information later in the separate project enquiry flow, which stays out of the AI conversation."
+      );
+      return;
+    }
+
+    const nextHistory = [...modelHistory.slice(-8), { role: "user" as const, text }];
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ageConfirmed: true,
+          privacyConsent: true,
+          messages: nextHistory,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        if (result?.code === "REGION_RESTRICTED" || result?.code === "REGION_UNAVAILABLE") {
+          addAssistantMessage(
+            `${result.error} You can switch to the local guide below; it does not send chat messages to an AI provider.`
+          );
+          return;
+        }
+        addAssistantMessage(
+          result?.error || "Gemini couldn't complete that reply. Please try again shortly."
+        );
+        return;
+      }
+
+      if (typeof result?.reply !== "string" || !result.reply.trim()) {
+        addAssistantMessage("Gemini returned an empty reply. Please try asking another way.");
+        return;
+      }
+
+      const reply: string = result.reply.trim();
+      setModelHistory((current) =>
+        [
+          ...current,
+          { role: "user" as const, text },
+          { role: "model" as const, text: reply },
+        ].slice(-10)
+      );
+      addAssistantMessage(reply);
+    } catch {
+      addAssistantMessage(
+        "I couldn't reach Gemini just now. Please try again shortly or switch to the local guide."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const sendMessage = async (prompt: string) => {
     const text = prompt.trim();
     if (!text || loading) return;
@@ -325,6 +410,11 @@ export default function Assistant({ onNavigate }: AssistantProps) {
       addAssistantMessage(
         "Absolutely. I can gather the project details and send a brief to CasRael for follow-up. I won't promise pricing, dates, or terms. What are you looking to build or achieve? (Type “cancel” anytime.)"
       );
+      return;
+    }
+
+    if (assistantMode === "gemini") {
+      await handleGeminiMessage(text);
       return;
     }
 
@@ -364,7 +454,13 @@ export default function Assistant({ onNavigate }: AssistantProps) {
               </span>
               <div>
                 <strong>CasRael Project Guide</strong>
-                <span>Company &amp; project support</span>
+                <span>
+                  {assistantMode === "gemini"
+                    ? "Gemini AI · company & project support"
+                    : assistantMode === "local"
+                      ? "Local company & project guide"
+                      : "Company & project support"}
+                </span>
               </div>
             </div>
             <button type="button" className="assistant-close" onClick={() => setOpen(false)} aria-label="Close assistant">
@@ -375,6 +471,38 @@ export default function Assistant({ onNavigate }: AssistantProps) {
           </div>
 
           <div className="assistant-messages" ref={messagesRef} aria-live="polite">
+            {assistantMode === "pending" && (
+              <div className="assistant-consent">
+                <strong>Optional Gemini AI chat</strong>
+                <p>
+                  Gemini chat is for adults 18+ and is unavailable in the EEA, UK, or Switzerland.
+                  If you continue, your chat messages are sent to Google. On its free tier, Google
+                  may use them to improve its products, and human reviewers may process them. Do
+                  not share personal, sensitive, or confidential information.
+                </p>
+                <p>
+                  Project enquiry details—including your name and contact information—stay out of
+                  Gemini and are sent to CasRael only if you review and confirm the enquiry.
+                </p>
+                <button
+                  type="button"
+                  className="assistant-consent-primary"
+                  onClick={() => {
+                    setModelHistory([]);
+                    setAssistantMode("gemini");
+                  }}
+                >
+                  I’m 18+ and agree — continue
+                </button>
+                <button
+                  type="button"
+                  className="assistant-consent-secondary"
+                  onClick={() => setAssistantMode("local")}
+                >
+                  Use the local guide instead
+                </button>
+              </div>
+            )}
             {messages.map((message) => (
               <div key={message.id} className={`assistant-message ${message.role}`}>
                 {message.text}
@@ -387,7 +515,7 @@ export default function Assistant({ onNavigate }: AssistantProps) {
             )}
           </div>
 
-          {messages.length === 1 && (
+          {messages.length === 1 && assistantMode !== "pending" && (
             <div className="assistant-actions" aria-label="Suggested questions">
               {quickActions.map((action) => (
                 <button type="button" key={action.label} onClick={() => handleQuickAction(action)}>
@@ -397,17 +525,44 @@ export default function Assistant({ onNavigate }: AssistantProps) {
             </div>
           )}
 
+          {assistantMode !== "pending" && (
+            <div className="assistant-mode-control">
+              <span>
+                {assistantMode === "gemini"
+                  ? "Gemini AI enabled"
+                  : "Local guide · no AI provider"}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setModelHistory([]);
+                  setAssistantMode(assistantMode === "gemini" ? "local" : "pending");
+                }}
+              >
+                {assistantMode === "gemini" ? "Switch to local guide" : "Review Gemini notice"}
+              </button>
+            </div>
+          )}
+
           <form className="assistant-form" onSubmit={handleSubmit}>
             <label className="sr-only" htmlFor="assistant-input">Ask the CasRael assistant</label>
             <input
               id="assistant-input"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask about CasRael..."
+              placeholder={
+                assistantMode === "pending"
+                  ? "Choose a chat option above..."
+                  : "Ask about CasRael..."
+              }
               maxLength={500}
-              disabled={loading}
+              disabled={loading || assistantMode === "pending"}
             />
-            <button type="submit" disabled={!input.trim() || loading} aria-label="Send message">
+            <button
+              type="submit"
+              disabled={!input.trim() || loading || assistantMode === "pending"}
+              aria-label="Send message"
+            >
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M22 2L11 13" />
                 <path d="M22 2l-7 20-4-9-9-4 20-7z" />

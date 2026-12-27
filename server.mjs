@@ -8,6 +8,7 @@ import dns from "dns";
 import { fileURLToPath } from "url";
 import dotenv from "dotenv";
 import nodemailer from "nodemailer";
+import assistantHandler from "./api/assistant.js";
 
 dotenv.config();
 
@@ -229,6 +230,8 @@ app.post("/api/contact", rateLimiter, validateContactPayload, async (req, res) =
     });
   }
 });
+
+app.post("/api/assistant", assistantHandler);
 
 app.get("/api/contacts", async (_req, res) => {
   await db.read();
