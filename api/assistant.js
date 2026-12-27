@@ -156,17 +156,24 @@ export default async function handler(req, res) {
             parts: [{ text: text.trim() }],
           })),
           generationConfig: {
-            maxOutputTokens: 500,
+            maxOutputTokens: 320,
             temperature: 0.7,
-            thinkingConfig: { thinkingLevel: "medium" },
+            thinkingConfig: { thinkingLevel: "low" },
           },
         }),
         signal: controller.signal,
       }
     );
 
+    const result = await response.json();
+
     if (!response.ok) {
-      console.error("Gemini assistant request failed with status", response.status);
+      const providerStatus =
+        typeof result?.error?.status === "string" ? result.error.status : "UNKNOWN";
+      console.error("Gemini assistant request failed", {
+        httpStatus: response.status,
+        providerStatus,
+      });
       if (response.status === 429) {
         return errorResponse(
           res,
@@ -183,6 +190,22 @@ export default async function handler(req, res) {
           "Gemini could not accept the request. Please check the server API key and model access."
         );
       }
+      if (response.status === 400) {
+        return errorResponse(
+          res,
+          502,
+          "PROVIDER_REQUEST_INVALID",
+          `Gemini rejected the request settings (${providerStatus}). Please check the model/API configuration.`
+        );
+      }
+      if (response.status === 404) {
+        return errorResponse(
+          res,
+          502,
+          "PROVIDER_MODEL_UNAVAILABLE",
+          "The configured Gemini model isn't available to this API project. Please check the model and API access."
+        );
+      }
       return errorResponse(
         res,
         502,
@@ -191,7 +214,6 @@ export default async function handler(req, res) {
       );
     }
 
-    const result = await response.json();
     const text = result.candidates?.[0]?.content?.parts
       ?.filter((part) => typeof part.text === "string" && part.thought !== true)
       .map((part) => part.text)
@@ -209,10 +231,17 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ reply: text });
   } catch (error) {
-    console.error(
-      "Gemini assistant request error:",
-      error.name === "AbortError" ? "request timed out" : "network or response error"
-    );
+    if (error.name === "AbortError") {
+      console.error("Gemini assistant request timed out.");
+      return errorResponse(
+        res,
+        504,
+        "PROVIDER_TIMEOUT",
+        "Gemini took too long to respond. Please try again; thinking is set to the fast level."
+      );
+    }
+
+    console.error("Gemini assistant request failed due to a network or response error.");
     return errorResponse(
       res,
       502,
