@@ -1,4 +1,8 @@
-const GEMINI_MODEL = "gemini-3.8-flash";
+const GEMINI_MODELS = [
+  { name: "gemini-3.8-flash", thinkingLevel: "medium", temperature: 0.6, timeoutMs: 10_000 },
+  { name: "gemini-3.5-flash-lite", thinkingLevel: "low", timeoutMs: 12_000 },
+];
+const RETRYABLE_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
 const MAX_MESSAGES = 12;
 const MAX_USER_MESSAGE_LENGTH = 500;
 const MAX_MODEL_MESSAGE_LENGTH = 4000;
@@ -6,7 +10,6 @@ const MAX_TOTAL_LENGTH = 12000;
 const MAX_OUTPUT_TOKENS = 2048;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 8;
-const REQUEST_TIMEOUT_MS = 25_000;
 const BLOCKED_COUNTRIES = new Set([
   "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR",
   "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK",
@@ -230,155 +233,192 @@ export default async function handler(req, res) {
     );
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const contents = messages.map(({ role, text }) => ({
+    role,
+    parts: [{ text: text.trim() }],
+  }));
 
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemInstruction }] },
-          contents: messages.map(({ role, text }) => ({
-            role,
-            parts: [{ text: text.trim() }],
-          })),
-          generationConfig: {
-            maxOutputTokens: MAX_OUTPUT_TOKENS,
-            temperature: 0.6,
-            thinkingConfig: { thinkingLevel: "medium" },
-          },
-        }),
-        signal: controller.signal,
-      }
-    );
+  let lastFailure = null;
 
-    let result;
+  for (let i = 0; i < GEMINI_MODELS.length; i += 1) {
+    const model = GEMINI_MODELS[i];
+    const hasFallback = i < GEMINI_MODELS.length - 1;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), model.timeoutMs);
+
     try {
-      result = await response.json();
-    } catch {
-      if (!response.ok) {
-        console.error("Gemini assistant request returned unreadable error data", {
+      const generationConfig = {
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        thinkingConfig: { thinkingLevel: model.thinkingLevel },
+      };
+      if (typeof model.temperature === "number") {
+        generationConfig.temperature = model.temperature;
+      }
+
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model.name}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents,
+            generationConfig,
+          }),
+          signal: controller.signal,
+        }
+      );
+
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        console.error("Gemini assistant returned unreadable JSON", {
+          model: model.name,
           httpStatus: response.status,
         });
-        return errorResponse(
-          res,
-          502,
-          "PROVIDER_HTTP_ERROR",
-          `Gemini returned HTTP ${response.status} without a readable error. Please try again shortly.`
-        );
+        lastFailure = !response.ok
+          ? {
+              status: 502,
+              code: "PROVIDER_HTTP_ERROR",
+              error: `Gemini returned HTTP ${response.status} without a readable error. Please try again shortly.`,
+            }
+          : {
+              status: 502,
+              code: "PROVIDER_INVALID_RESPONSE",
+              error: "Gemini returned an unreadable response. Please try again shortly.",
+            };
+        if (hasFallback && (!response.ok ? RETRYABLE_STATUSES.has(response.status) : true)) {
+          continue;
+        }
+        return errorResponse(res, lastFailure.status, lastFailure.code, lastFailure.error);
       }
 
-      console.error("Gemini assistant returned an unreadable success response.");
-      return errorResponse(
-        res,
-        502,
-        "PROVIDER_INVALID_RESPONSE",
-        "Gemini returned an unreadable response. Please try again shortly."
-      );
+      if (!response.ok) {
+        const providerStatus =
+          typeof result?.error?.status === "string" ? result.error.status : "UNKNOWN";
+        console.error("Gemini assistant request failed", {
+          model: model.name,
+          httpStatus: response.status,
+          providerStatus,
+        });
+
+        if (response.status === 429) {
+          lastFailure = {
+            status: 429,
+            code: "PROVIDER_RATE_LIMITED",
+            error:
+              "Gemini's free-tier limit is temporarily reached. Please try again later or switch to the local guide.",
+          };
+        } else if (response.status === 401 || response.status === 403) {
+          return errorResponse(
+            res,
+            502,
+            "PROVIDER_CONFIGURATION",
+            "Gemini could not accept the request. Please check the server API key and model access."
+          );
+        } else if (response.status === 400) {
+          return errorResponse(
+            res,
+            502,
+            "PROVIDER_REQUEST_INVALID",
+            `Gemini rejected the request settings (${providerStatus}). Please check the model/API configuration.`
+          );
+        } else if (response.status === 404) {
+          lastFailure = {
+            status: 502,
+            code: "PROVIDER_MODEL_UNAVAILABLE",
+            error:
+              "The configured Gemini model isn't available to this API project. Please check the model and API access.",
+          };
+        } else if (response.status === 503) {
+          lastFailure = {
+            status: 503,
+            code: "PROVIDER_BUSY",
+            error:
+              "Gemini is temporarily overloaded right now. Please try again in a moment or switch to the local guide.",
+          };
+        } else {
+          lastFailure = {
+            status: 502,
+            code: "PROVIDER_UPSTREAM_ERROR",
+            error: `Gemini returned HTTP ${response.status}. This may be temporary; please try again shortly.`,
+          };
+        }
+
+        if (hasFallback && RETRYABLE_STATUSES.has(response.status)) {
+          continue;
+        }
+        return errorResponse(res, lastFailure.status, lastFailure.code, lastFailure.error);
+      }
+
+      const candidate = result.candidates?.[0];
+      const finishReason = candidate?.finishReason;
+      const text = candidate?.content?.parts
+        ?.filter((part) => typeof part.text === "string" && part.thought !== true)
+        .map((part) => part.text)
+        .join("")
+        .trim();
+
+      if (!text) {
+        console.error("Gemini assistant returned no visible text", {
+          model: model.name,
+          finishReason,
+        });
+        if (finishReason === "MAX_TOKENS") {
+          return errorResponse(
+            res,
+            502,
+            "RESPONSE_TRUNCATED",
+            "Gemini ran out of room while thinking through that question. Please try a shorter or more specific question."
+          );
+        }
+        lastFailure = {
+          status: 502,
+          code: "EMPTY_RESPONSE",
+          error: "Gemini didn't return a usable reply. Please try asking another way.",
+        };
+        if (hasFallback) continue;
+        return errorResponse(res, lastFailure.status, lastFailure.code, lastFailure.error);
+      }
+
+      return res.status(200).json({ reply: text });
+    } catch (error) {
+      if (error.name === "AbortError") {
+        console.error("Gemini assistant request timed out.", { model: model.name });
+        lastFailure = {
+          status: 504,
+          code: "PROVIDER_TIMEOUT",
+          error: "Gemini took too long to respond. Please try again shortly.",
+        };
+      } else {
+        console.error(
+          "Gemini assistant request failed before a response arrived:",
+          model.name,
+          error instanceof Error ? error.name : "unknown error"
+        );
+        lastFailure = {
+          status: 502,
+          code: "PROVIDER_CONNECTION",
+          error: "The connection to Gemini failed before a reply arrived. Please try again shortly.",
+        };
+      }
+
+      if (hasFallback) continue;
+      return errorResponse(res, lastFailure.status, lastFailure.code, lastFailure.error);
+    } finally {
+      clearTimeout(timeout);
     }
-
-    if (!response.ok) {
-      const providerStatus =
-        typeof result?.error?.status === "string" ? result.error.status : "UNKNOWN";
-      console.error("Gemini assistant request failed", {
-        httpStatus: response.status,
-        providerStatus,
-      });
-      if (response.status === 429) {
-        return errorResponse(
-          res,
-          429,
-          "PROVIDER_RATE_LIMITED",
-          "Gemini's free-tier limit is temporarily reached. Please try again later or switch to the local guide."
-        );
-      }
-      if (response.status === 401 || response.status === 403) {
-        return errorResponse(
-          res,
-          502,
-          "PROVIDER_CONFIGURATION",
-          "Gemini could not accept the request. Please check the server API key and model access."
-        );
-      }
-      if (response.status === 400) {
-        return errorResponse(
-          res,
-          502,
-          "PROVIDER_REQUEST_INVALID",
-          `Gemini rejected the request settings (${providerStatus}). Please check the model/API configuration.`
-        );
-      }
-      if (response.status === 404) {
-        return errorResponse(
-          res,
-          502,
-          "PROVIDER_MODEL_UNAVAILABLE",
-          "The configured Gemini model isn't available to this API project. Please check the model and API access."
-        );
-      }
-      return errorResponse(
-        res,
-        502,
-        "PROVIDER_UPSTREAM_ERROR",
-        `Gemini returned HTTP ${response.status}. This may be temporary; please try again shortly.`
-      );
-    }
-
-    const candidate = result.candidates?.[0];
-    const finishReason = candidate?.finishReason;
-    const text = candidate?.content?.parts
-      ?.filter((part) => typeof part.text === "string" && part.thought !== true)
-      .map((part) => part.text)
-      .join("")
-      .trim();
-
-    if (!text) {
-      console.error("Gemini assistant returned no visible text", { finishReason });
-      if (finishReason === "MAX_TOKENS") {
-        return errorResponse(
-          res,
-          502,
-          "RESPONSE_TRUNCATED",
-          "Gemini ran out of room while thinking through that question. Please try a shorter or more specific question."
-        );
-      }
-      return errorResponse(
-        res,
-        502,
-        "EMPTY_RESPONSE",
-        "Gemini didn't return a usable reply. Please try asking another way."
-      );
-    }
-
-    return res.status(200).json({ reply: text });
-  } catch (error) {
-    if (error.name === "AbortError") {
-      console.error("Gemini assistant request timed out.");
-      return errorResponse(
-        res,
-        504,
-        "PROVIDER_TIMEOUT",
-        "Gemini took too long to respond. Please try again shortly."
-      );
-    }
-
-    console.error(
-      "Gemini assistant request failed before a response arrived:",
-      error instanceof Error ? error.name : "unknown error"
-    );
-    return errorResponse(
-      res,
-      502,
-      "PROVIDER_CONNECTION",
-      "The connection to Gemini failed before a reply arrived. Please try again shortly."
-    );
-  } finally {
-    clearTimeout(timeout);
   }
+
+  return errorResponse(
+    res,
+    lastFailure?.status || 503,
+    lastFailure?.code || "PROVIDER_BUSY",
+    lastFailure?.error ||
+      "Gemini is temporarily unavailable. Please try again shortly or switch to the local guide."
+  );
 }
