@@ -50,18 +50,68 @@ const createProjectIntake = (): ProjectIntake => ({
   phone: "",
 });
 
+const isExplicitEnquiryRequest = (text: string) => {
+  const trimmed = text.trim();
+  if (/^(how|what|when|where|can you explain)\b/i.test(trimmed)) return false;
+  return /\b(start (a )?project( enquiry| inquiry)?|submit (a |an )?(project )?(enquiry|inquiry)|send (a |an )?(project )?(enquiry|inquiry)|open (the )?(project )?(enquiry|inquiry)|project (enquiry|inquiry) form)\b/i.test(
+    trimmed
+  );
+};
+
 const isProjectIntakeRequest = (text: string) =>
-  /\b(start (a )?project|project enquiry|project inquiry|hire (casrael|you)|work with (casrael|you)|get (a )?(quote|proposal)|request (a )?(quote|proposal)|begin (a )?project|need (a )?(website|app|application|software)|looking for (a )?(website|app|application|software))\b/i.test(text);
+  isExplicitEnquiryRequest(text) ||
+  /\b(hire (casrael|you)|work with (casrael|you)|get (a )?(quote|proposal)|request (a )?(quote|proposal)|begin (a )?project|need (a )?(website|app|application|software)|looking for (a )?(website|app|application|software))\b/i.test(
+    text
+  );
 
 const isOptionalAnswer = (text: string) =>
   /^(skip|not sure|not decided|flexible|prefer not to say|none|n\/?a)$/i.test(text.trim());
 
-const containsPersonalInfo = (text: string) =>
-  /[^\s@]+@[^\s@]+\.[^\s@]+/.test(text) ||
-  /\+?\d[\d\s().-]{7,}\d/.test(text) ||
-  /\b(my name is|my email|my phone|my address|my password|account number|credit card|date of birth|passport number|social security)\b/i.test(
-    text
-  );
+const containsPersonalInfo = (text: string) => {
+  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return true;
+  if (
+    /\b(my name is|my email|my phone|my number is|my address|my password|account number|credit card|date of birth|passport number|social security)\b/i.test(
+      text
+    )
+  ) {
+    return true;
+  }
+
+  const scrubbed = text
+    .replace(/\b(19|20)\d{2}\s*[–—-]\s*(19|20)\d{2}\b/g, " ")
+    .replace(
+      /(?:₦|NGN|\$|USD|EUR|GBP)\s*\d[\d,.]*(?:\s*[kmb])?(?:\s*[–—-]\s*(?:₦|NGN|\$|USD|EUR|GBP)?\s*\d[\d,.]*(?:\s*[kmb])?)?/gi,
+      " "
+    );
+
+  return /\+?\d[\d\s().-]{7,}\d/.test(scrubbed);
+};
+
+const buildRequestHistory = (history: ModelMessage[], latestUserText: string): ModelMessage[] => {
+  const MAX_HISTORY_MESSAGES = 12;
+  const MAX_TOTAL_CHARS = 12000;
+  const combined = [...history, { role: "user" as const, text: latestUserText }];
+  let start = Math.max(0, combined.length - MAX_HISTORY_MESSAGES);
+
+  // Ensure history sent to Gemini always starts on a user turn.
+  while (start < combined.length - 1 && combined[start].role !== "user") {
+    start += 1;
+  }
+
+  let sliced = combined.slice(start);
+  while (
+    sliced.length > 1 &&
+    sliced.reduce((total, item) => total + item.text.length, 0) > MAX_TOTAL_CHARS
+  ) {
+    // Drop whole user/model turns from the front to preserve role alternation.
+    sliced = sliced.slice(2);
+    while (sliced.length > 1 && sliced[0].role !== "user") {
+      sliced = sliced.slice(1);
+    }
+  }
+
+  return sliced;
+};
 
 const answerCasRaelQuestion = (message: string, history: Message[]) => {
   const text = message.toLowerCase().trim();
@@ -331,15 +381,23 @@ export default function Assistant({ onNavigate }: AssistantProps) {
     }
   };
 
+  const startProjectIntake = () => {
+    if (intake || loading) return;
+    setIntake(createProjectIntake());
+    addAssistantMessage(
+      "Absolutely. I can gather the project details and send a brief to CasRael for follow-up. These details stay out of Gemini and are only sent after you review and confirm them. I won't promise pricing, dates, or terms.\n\nWhat are you looking to build or achieve? (Type “cancel” anytime.)"
+    );
+  };
+
   const handleGeminiMessage = async (text: string) => {
     if (containsPersonalInfo(text)) {
       addAssistantMessage(
-        "Please remove personal or sensitive details before chatting with Gemini. You can share contact information later in the separate project enquiry flow, which stays out of the AI conversation."
+        "Please remove personal or sensitive details before chatting with Gemini. You can share contact information safely via the “Project enquiry” button below, which stays outside the AI conversation."
       );
       return;
     }
 
-    const nextHistory = [...modelHistory.slice(-8), { role: "user" as const, text }];
+    const nextHistory = buildRequestHistory(modelHistory, text);
     setLoading(true);
 
     try {
@@ -378,7 +436,7 @@ export default function Assistant({ onNavigate }: AssistantProps) {
           ...current,
           { role: "user" as const, text },
           { role: "model" as const, text: reply },
-        ].slice(-10)
+        ].slice(-12)
       );
       addAssistantMessage(reply);
     } catch {
@@ -405,16 +463,17 @@ export default function Assistant({ onNavigate }: AssistantProps) {
       return;
     }
 
-    if (isProjectIntakeRequest(text)) {
-      setIntake(createProjectIntake());
-      addAssistantMessage(
-        "Absolutely. I can gather the project details and send a brief to CasRael for follow-up. I won't promise pricing, dates, or terms. What are you looking to build or achieve? (Type “cancel” anytime.)"
-      );
+    if (assistantMode === "gemini") {
+      if (isExplicitEnquiryRequest(text)) {
+        startProjectIntake();
+        return;
+      }
+      await handleGeminiMessage(text);
       return;
     }
 
-    if (assistantMode === "gemini") {
-      await handleGeminiMessage(text);
+    if (isProjectIntakeRequest(text)) {
+      startProjectIntake();
       return;
     }
 
@@ -532,15 +591,22 @@ export default function Assistant({ onNavigate }: AssistantProps) {
                   ? "Gemini AI enabled"
                   : "Local guide · no AI provider"}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setModelHistory([]);
-                  setAssistantMode(assistantMode === "gemini" ? "local" : "pending");
-                }}
-              >
-                {assistantMode === "gemini" ? "Switch to local guide" : "Review Gemini notice"}
-              </button>
+              <div className="assistant-mode-actions">
+                {!intake && (
+                  <button type="button" onClick={startProjectIntake} disabled={loading}>
+                    Project enquiry
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModelHistory([]);
+                    setAssistantMode(assistantMode === "gemini" ? "local" : "pending");
+                  }}
+                >
+                  {assistantMode === "gemini" ? "Local guide" : "Gemini notice"}
+                </button>
+              </div>
             </div>
           )}
 

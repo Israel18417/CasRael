@@ -2044,12 +2044,19 @@ h1, h2, h3, h4, h5, h6 {
 
 .assistant-mode-control {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 0 18px 10px;
   color: var(--clr-text-subtle);
   font-size: 0.72rem;
+}
+
+.assistant-mode-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .assistant-mode-control button {
